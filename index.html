@@ -4608,7 +4608,7 @@ function draw() {
   let info = S.final
     ? `${S.ci + 1}か国目 ラスボス ${finalDef().name}　耐えた時間 ${mmss(S.final.t)} / クリアライン ${mmss(CONFIG.fb.clearLine)}　撃破 ${S.kills}${isTouchUI() ? '' : `　弾 ${S.bullets.length}`}`
     : `${whereText()}（${S.ci + 1} / ${CONFIG.landsPerRun}か国）　残り ${remaining()}体　撃破 ${S.kills}${isTouchUI() ? '' : `　弾 ${S.bullets.length}`}`;
-  if (mode === 'debug') info += '　【デバッグモード】H 主人公の切り替え / B ボスへ / N この階（ラスボス戦ならこの国）をクリア / L 今の国のラスボスへ（押すたびに次の国）/ U・J 攻撃力± / I・K 最大HP± / O 経験値を出す / P すぐレベルアップ'; // [TEST]
+  if (mode === 'debug' && !isTouchUI()) info += '　【デバッグモード】H 主人公の切り替え / B ボスへ / N この階（ラスボス戦ならこの国）をクリア / L 今の国のラスボスへ（押すたびに次の国）/ U・J 攻撃力± / I・K 最大HP± / O 経験値を出す / P すぐレベルアップ'; // [TEST]
   document.getElementById('stats').textContent = info;
   document.getElementById('bossbar').style.display = S.boss ? 'block' : 'none';
   if (S.final) { // ラスボス: 全部の体のHPの合計
