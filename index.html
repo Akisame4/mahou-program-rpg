@@ -153,7 +153,12 @@
   body.touch #slots { display: none; } /* スマホは魔法ボタンの周りにリキャストが出るので、上の魔法の枠は出さない（狭い画面でHPバーと重なるため。2026-11-22） */
   body.touch #bossbar { top: 48px; max-width: 46vw; }
   body.touch #hud { transform: scale(.8); transform-origin: top left; top: 8px; left: 10px; z-index: 6; }
-  body.touch #heroBar { bottom: auto; top: 92px; flex-wrap: wrap; max-width: 60vw; }
+  body.touch #heroBar { bottom: auto; top: 92px; flex-wrap: wrap; max-width: 60vw; font-size: 11px; }
+  /* [TEST] スマホの国の切り替え: 選択画面・編集画面では隠す（編集画面にかぶるため 2026-12-02）。ふだんは今の国だけ出し、「国 ▾」で開く */
+  body.touch #heroBar.hide { display: none; }
+  body.touch #heroBar .lb { padding: 4px 6px; border: 1px solid #343949; border-radius: 6px; background: #151823; cursor: pointer; }
+  body.touch #heroBar:not(.open) button:not(.on) { display: none; }
+  body.touch #heroBar button { padding: 3px 6px; }
   #tc .zone { position: absolute; top: 0; bottom: 0; touch-action: none; }
   #tc #zoneL { left: 0; width: 45%; }
   .pad { position: absolute; width: 128px; height: 128px; margin: -64px 0 0 -64px; border-radius: 50%; pointer-events: none;
@@ -1255,12 +1260,13 @@ function renderHeroBar() {
   const bar = document.getElementById('heroBar');
   bar.classList.toggle('on', mode === 'debug');
   if (mode !== 'debug') return;
-  bar.innerHTML = '<div class="lb">国</div>';
+  bar.innerHTML = '<div class="lb">国<span class="tonly"> ▾</span></div>';
+  bar.querySelector('.lb').addEventListener('click', () => bar.classList.toggle('open')); // スマホは開いて選ぶ
   for (const h of [null, ...HEROES]) {
     const b = document.createElement('button');
     b.textContent = h ? h.name : 'なし'; b.title = h ? `${h.land}の主人公（${h.desc}）` : '主人公なし';
     b.classList.toggle('on', h === hero);
-    b.addEventListener('click', () => switchHero(h));
+    b.addEventListener('click', () => { if (isTouchUI() && !bar.classList.contains('open')) { bar.classList.add('open'); return; } bar.classList.remove('open'); switchHero(h); });
     bar.appendChild(b);
   }
 }
@@ -5348,6 +5354,7 @@ const TC = (() => {
     if (isTouch()) {
       const hide = !mode || editorOpen || !!document.querySelector('.overlay.open') || !!(S && S.over);
       tc.classList.toggle('off', hide);
+      const hb = document.getElementById('heroBar'); hb.classList.toggle('hide', hide); if (hide) hb.classList.remove('open'); // [TEST] 国の切り替えは戦闘中だけ
       if (hide) { held[0] = held[1] = false; drag[0] = drag[1] = null; ring.classList.remove('on'); }
       for (let i = 0; i < 2; i++) if (drag[i] && !held[i] && performance.now() - drag[i].t > TAP * 1000) held[i] = true; // 動かさずに押し続けた: 前の向きで撃ち続ける
       setAim();
