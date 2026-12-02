@@ -151,11 +151,24 @@
   body.touch #hint { display: none; }
   body.touch .overlay, body.touch #over, body.touch #editor { z-index: 20; } /* 操作ボタンより上に出す */
   body.touch #slots { display: none; } /* スマホは魔法ボタンの周りにリキャストが出るので、上の魔法の枠は出さない（狭い画面でHPバーと重なるため。2026-11-22） */
-  body.touch #bossbar { top: 48px; max-width: 46vw; }
+  body.touch #bossbar { top: 76px; max-width: 46vw; } /* 左上の文字と重ならない高さ（2026-12-02） */
   body.touch #hud { transform: scale(.8); transform-origin: top left; top: 8px; left: 10px; z-index: 6; }
   body.touch #heroBar { bottom: auto; top: 92px; flex-wrap: wrap; max-width: 60vw; font-size: 11px; }
   /* [TEST] スマホの国の切り替え: 選択画面・編集画面では隠す（編集画面にかぶるため 2026-12-02）。ふだんは今の国だけ出し、「国 ▾」で開く */
   body.touch #heroBar.hide { display: none; }
+  body.touch #heroBar { display: none; } /* スマホの国の切り替えはデバッグパネルの中に入れた（2026-12-02） */
+  #tbDbg { display: none; font-size: 10px; } body.touch.dbg #tbDbg { display: block; }
+  #fsTip { display: none; } #fsTip.on { display: block; position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 40; width: min(440px, 90vw);
+    padding: 12px 14px; background: rgba(15,17,26,.95); border: 1px solid #66d9e8; border-radius: 10px; color: #e3fafc; font-size: 13px; line-height: 1.6; }
+  html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
+  body.touch input { font-size: 16px; } /* iPhone は16px未満の入力欄に触ると拡大するので */
+  #dbgPanel { display: none; } body.touch #dbgPanel.open { display: block; position: fixed; right: 10px; top: 64px; bottom: 10px; z-index: 30; width: min(420px, 92vw);
+    overflow-y: auto; touch-action: pan-y; padding: 10px 12px; background: rgba(15,17,26,.94); border: 1px solid #343949; border-radius: 10px; color: #c9cfe6; font-size: 12px; }
+  #dbgPanel .hd { color: #8a90a6; font-size: 11px; margin: 8px 0 4px; } #dbgPanel .hd:first-child { margin-top: 0; }
+  #dbgPanel .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  #dbgPanel button { padding: 7px 10px; background: #151823; color: #c9cfe6; border: 1px solid #343949; border-radius: 6px; font: inherit; }
+  #dbgPanel button.on { background: #1f4a63; border-color: #66d9e8; color: #fff; }
+  #dbgPanel .val { min-width: 64px; text-align: center; color: #fff; }
   body.touch #heroBar .lb { padding: 4px 6px; border: 1px solid #343949; border-radius: 6px; background: #151823; cursor: pointer; }
   body.touch #heroBar:not(.open) button:not(.on) { display: none; }
   body.touch #heroBar button { padding: 3px 6px; }
@@ -209,6 +222,8 @@
 </div>
 <div id="slots"></div>
 <div id="heroBar"></div><!-- [TEST] 国の切り替え -->
+<div id="dbgPanel"></div>
+<div id="fsTip">iPhone の Safari では全画面にできません。<br>下の共有ボタン（□に↑）→「ホーム画面に追加」から開くと、全画面で遊べます。</div><!-- [TEST] スマホのデバッグパネル（キーの代わり） -->
 <div id="bossbar"><div class="nm">ボス</div><div class="bar"><div id="bossfill"></div></div></div>
 <div id="hint">WASD 移動 / マウス 狙う / 左クリック 魔法1・右クリック 魔法2・魔法3は自動 / Space 魔法を組む（時間停止） / M 音</div>
 <div id="tc"><!-- スマホ操作 -->
@@ -220,6 +235,7 @@
   <button class="tbtn sm" id="tbEd">組む</button>
   <button class="tbtn sm" id="tbMute">音</button>
   <button class="tbtn sm" id="tbFs">全画面</button>
+  <button class="tbtn sm" id="tbDbg">デバッグ</button><!-- [TEST] -->
   <div id="aimDot"></div>
 </div>
 <div id="over"><div><div id="overtext"></div><div id="overhint" style="font-size:15px;margin-top:10px;color:#aab0c6"></div><div id="overBtns"><button class="btn" id="obRetry">もう一度</button><button class="btn" id="obTitle">モード選択へ</button></div></div></div>
@@ -1340,6 +1356,7 @@ const SHOW_DEBUG = /[?&]debug(=|&|$)/.test(location.search);
 if (!SHOW_DEBUG) document.querySelector('#title .card[data-mode="debug"]').style.display = 'none';
 const keys = {}, mouse = { x: 0, y: 0 }, touchMv = { on: false, x: 0, y: 0 };
 let editorOpen = false;
+let dbgOpen = false; // [TEST] スマホのデバッグパネルを開いている間は止める
 
 function aimAngle() {
   return Math.atan2(mouse.y - H / 2, mouse.x - W / 2); // カメラはプレイヤー中心
@@ -1360,7 +1377,7 @@ function mirrorDir(c, dir) {
 }
 
 function cast(slot) {
-  if (!mode || S.over || S.choosing || S.landSel || editorOpen || slot >= S.slotCount || S.cd[slot] > 0) return;
+  if (!mode || S.over || S.choosing || S.landSel || editorOpen || dbgOpen || slot >= S.slotCount || S.cd[slot] > 0) return;
   const m = magics[slot], cm = compile(m);
   if (!cm.root) return;
   const aim = aimAngle(), ox = S.player.x, oy = S.player.y;
@@ -4685,6 +4702,11 @@ addEventListener('keydown', e => {
     seMuted = !seMuted;
     S.fx.push({ kind: 'text', x: S.player.x, y: S.player.y - 30, t: 0, life: 1, text: seMuted ? '音: オフ' : '音: オン', color: '#c9cfe6' });
   }
+  debugKey(e.code);
+});
+// [TEST] デバッグの操作（キーとスマホのデバッグパネルの両方から呼ぶ）
+function debugKey(code) {
+  const e = { code };
   if (mode === 'debug' && !S.over && S.phase === 'wave') {
     if (e.code === 'KeyH') switchHero(HEROES[hero ? HEROES.indexOf(hero) + 1 : 0] || null); // [TEST] 主人公を切り替え（撃つ → 5人 → 撃つ）
     // [TEST] ラスボス戦へ（1回目は今の国のラスボス。ラスボス戦中に押すと次の国のラスボス。クリアしたときは今の国のクリアとして進む）
@@ -4705,7 +4727,7 @@ addEventListener('keydown', e => {
     if (e.code === 'KeyO') { const [x, y] = mouseWorld(); dropGem(x, y, 10); }
     if (e.code === 'KeyP') S.exp = Math.max(S.exp, S.expNeed);
   }
-});
+}
 document.querySelectorAll('#title .card').forEach(c => c.addEventListener('click', () => chooseMode(c.dataset.mode)));
 addEventListener('keyup', e => { keys[e.code] = false; });
 cv.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
@@ -5232,7 +5254,7 @@ document.getElementById('pvPlay').addEventListener('click', () => { pvReset(); p
 function frame(now) {
   acc += Math.min(0.1, (now - last) / 1000); last = now;
   const DT = 1 / 60;
-  while (acc >= DT) { if (mode && !editorOpen && !S.over && !S.choosing && !S.landSel) update(DT); if (editorOpen && mode) pvStep(DT); acc -= DT; }
+  while (acc >= DT) { if (mode && !editorOpen && !dbgOpen && !S.over && !S.choosing && !S.landSel) update(DT); if (editorOpen && mode) pvStep(DT); acc -= DT; }
   draw();
   if (editorOpen && mode) pvDraw();
   requestAnimationFrame(frame);
@@ -5280,7 +5302,8 @@ const TC = (() => {
     bEd.style.right = '10px'; bEd.style.top = '10px';
     bMute.style.right = '62px'; bMute.style.top = '10px';
     bFs.style.right = '114px'; bFs.style.top = '10px';
-    bFs.style.display = document.documentElement.requestFullscreen ? '' : 'none';
+    $('tbDbg').style.right = '166px'; $('tbDbg').style.top = '10px';
+    bFs.style.display = navigator.standalone ? 'none' : ''; // ホーム画面から開いたときはもう全画面
   }
   function place(el, x, y) { el.style.left = x + 'px'; el.style.top = y + 'px'; el._x = x; el._y = y; }
   function knob(el, dx, dy) { el.firstElementChild.style.transform = `translate(${dx}px, ${dy}px)`; }
@@ -5331,15 +5354,71 @@ const TC = (() => {
     el.addEventListener('pointerup', e => { if (el._tp === e.pointerId) { el._tp = null; ghostUntil = performance.now() + 450; f(); } }); // 直後のクリックが、下に出てきた画面のボタンを押さないように
     el.addEventListener('click', e => { if (e.pointerType !== 'touch' && e.detail === 0) f(); }); // キーボード操作など
   };
-  onTap(bEd, () => { if (mode && S && !S.over && !S.choosing && !S.landSel) setEditor(!editorOpen); });
+  onTap(bEd, () => { if (mode && S && !S.over && !S.choosing && !S.landSel) { setDbg(false); setEditor(!editorOpen); } });
+  // [TEST] スマホのデバッグパネル（UC依頼 2026-12-02）: キーで出すデバッグ操作をボタンで。開いている間は止まる
+  const bDbg = $('tbDbg'), dp = $('dbgPanel');
+  function setDbg(open) { dbgOpen = open && mode === 'debug'; dp.classList.toggle('open', dbgOpen); bDbg.classList.toggle('on', dbgOpen); if (dbgOpen) renderDbg(); }
+  function renderDbg() {
+    const p = S.player, inFinal = !!S.final;
+    const B = (label, f, opt = {}) => `<button data-a="${f}"${opt.on ? ' class="on"' : ''}>${label}</button>`;
+    let h = '<div class="hd">ラスボスへ（押すとすぐ始まる）</div><div class="row">';
+    for (const k of FINAL_ORDER) h += B(FINAL_BOSSES[k].name.replace(/・.*/, ''), 'final:' + k, { on: S.final && S.final.kind === k });
+    h += '</div><div class="hd">進める</div><div class="row">';
+    if (!inFinal) h += B('この階のボスへ', 'key:KeyB');
+    h += B(inFinal ? 'この国をクリア' : 'この階をクリア', 'key:KeyN') + '</div>';
+    h += `<div class="hd">攻撃力</div><div class="row">${B('−1', 'key:KeyJ')}<span class="val">${p.atk}</span>${B('＋1', 'key:KeyU')}${B('＋10', 'atk10')}</div>`;
+    h += `<div class="hd">最大HP</div><div class="row">${B('−10', 'key:KeyK')}<span class="val">${Math.round(p.hp)} / ${p.maxHp}</span>${B('＋10', 'key:KeyI')}${B('＋100', 'hp100')}${B('全回復', 'heal')}</div>`;
+    h += `<div class="hd">経験値</div><div class="row">${B('すぐレベルアップ', 'key:KeyP')}${B('経験値を出す', 'key:KeyO')}</div>`;
+    h += '<div class="hd">国（スキル）</div><div class="row">';
+    [null, ...HEROES].forEach((x, i) => { h += B(x ? x.name : 'なし', 'hero:' + i, { on: x === hero }); });
+    h += `</div><div class="hd">表示</div><div class="row">${B('当たり判定', 'key:KeyG', { on: showHit })}</div>`;
+    h += '<div class="hd"></div><div class="row">' + B('閉じる', 'close') + '</div>';
+    dp.innerHTML = h;
+  }
+  let dpDown = null;
+  dp.addEventListener('pointerdown', ev => { dpDown = { b: ev.target.closest('button'), y: ev.clientY, st: dp.scrollTop }; });
+  dp.addEventListener('pointerup', ev => {
+    const a = ev.target.closest('button'), d = dpDown; dpDown = null;
+    if (!a || !dbgOpen || !d || d.b !== a || Math.abs(dp.scrollTop - d.st) > 4 || Math.abs(ev.clientY - d.y) > 12) return; // スクロールしただけなら押さない
+    ghostUntil = performance.now() + 450;
+    const [k, v] = a.dataset.a.split(':'), p = S.player;
+    const wasPhase = S.phase, wasFinal = S.final, wasStage = S.stage;
+    if (k === 'close') return setDbg(false);
+    if (k === 'final') startFinal(v);
+    else if (k === 'key') debugKey(v);
+    else if (k === 'atk10') p.atk += 10;
+    else if (k === 'hp100') { p.maxHp += 100; p.hp += 100; }
+    else if (k === 'heal') p.hp = p.maxHp;
+    else if (k === 'hero') switchHero([null, ...HEROES][+v]);
+    // 場面が変わる操作（ラスボス・クリア・ボスへ・レベルアップ）は閉じて戦闘に戻る
+    if (k === 'final' || v === 'KeyN' || v === 'KeyB' || v === 'KeyP' || S.phase !== wasPhase || S.final !== wasFinal || S.stage !== wasStage) setDbg(false);
+    else renderDbg();
+  });
+  onTap(bDbg, () => { if (mode === 'debug' && S && !S.over && !S.choosing && !S.landSel && !editorOpen) setDbg(!dbgOpen); });
   onTap(bMute, () => {
     seMuted = !seMuted; bMute.textContent = seMuted ? '音オフ' : '音';
     if (mode && S) S.fx.push({ kind: 'text', x: S.player.x, y: S.player.y - 30, t: 0, life: 1, text: seMuted ? '音: オフ' : '音: オン', color: '#c9cfe6' });
   });
+  // 全画面。iPhone の Safari はページを全画面にできないので、ホーム画面に追加する方法を出す（2026-12-02）
+  const de = document.documentElement, reqFs = de.requestFullscreen || de.webkitRequestFullscreen;
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const fsTip = $('fsTip');
   onTap(bFs, () => {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else document.documentElement.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {});
+    if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else if (reqFs) Promise.resolve(reqFs.call(de)).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => showFsTip());
+    else showFsTip();
   });
+  function showFsTip() { fsTip.classList.add('on'); clearTimeout(showFsTip.t); showFsTip.t = setTimeout(() => fsTip.classList.remove('on'), 6000); }
+  fsTip.addEventListener('pointerup', () => fsTip.classList.remove('on'));
+  // iPhone で画面が勝手に拡大しないように（Safari は user-scalable=no を無視する）: ピンチ・ダブルタップを止める
+  for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault(); }, { passive: false });
+  let lastTouchEnd = 0;
+  document.addEventListener('touchend', e => {
+    const now = performance.now();
+    if (now - lastTouchEnd < 350 && !(e.target.closest && e.target.closest('input, textarea'))) e.preventDefault(); // 2回目のタップで拡大しない
+    lastTouchEnd = now;
+  }, { passive: false });
   onTap(document.getElementById('obRetry'), () => { if (S && S.over) newGame(); });
   onTap(document.getElementById('heroBack'), () => showTitle());
   onTap(document.getElementById('obTitle'), () => { if (S && S.over) showTitle(); });
@@ -5354,6 +5433,8 @@ const TC = (() => {
     if (isTouch()) {
       const hide = !mode || editorOpen || !!document.querySelector('.overlay.open') || !!(S && S.over);
       tc.classList.toggle('off', hide);
+      document.body.classList.toggle('dbg', mode === 'debug'); // [TEST] デバッグボタンはデバッグモードだけ
+      if ((hide || mode !== 'debug') && dbgOpen) setDbg(false);
       const hb = document.getElementById('heroBar'); hb.classList.toggle('hide', hide); if (hide) hb.classList.remove('open'); // [TEST] 国の切り替えは戦闘中だけ
       if (hide) { held[0] = held[1] = false; drag[0] = drag[1] = null; ring.classList.remove('on'); }
       for (let i = 0; i < 2; i++) if (drag[i] && !held[i] && performance.now() - drag[i].t > TAP * 1000) held[i] = true; // 動かさずに押し続けた: 前の向きで撃ち続ける
